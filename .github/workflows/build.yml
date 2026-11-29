@@ -34,7 +34,6 @@ jobs:
         with:
           sdk: v5.0.0
           bindings: geode-sdk/bindings
-          bindings-ref: v5.0.0
           combine: true
           target: ${{ matrix.config.target }}
 
