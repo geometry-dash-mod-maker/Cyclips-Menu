@@ -1,4 +1,5 @@
 #include <Geode/Geode.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
@@ -64,23 +65,19 @@ class $modify(ModMenuPause, PauseLayer) {
 	}
 
 	void onModMenu(CCObject*) {
-		// Opens this mod's settings, which is the menu.
-		// If your Geode version wants a second arg, use openSettingsPopup(Mod::get(), false).
-		openSettingsPopup(Mod::get());
+		openSettingsPopup(Mod::get(), false);
 	}
 };
 
 // ---------- hotkey: press 1 to open the menu ----------
 
 class $modify(CCKeyboardDispatcher) {
-	// If this fails to compile, your Geode version uses the other signature:
-	// bool dispatchKeyboardMSG(enumKeyCodes key, bool down, bool isKeyRepeat, double timestamp)
-	bool dispatchKeyboardMSG(enumKeyCodes key, bool down, bool isKeyRepeat) {
-		if (down && !isKeyRepeat && key == enumKeyCodes::KEY_One) {
-			openSettingsPopup(Mod::get());
+	bool dispatchKeyboardMSG(enumKeyCodes key, bool isKeyDown, bool isKeyRepeat, double timestamp) {
+		if (isKeyDown && !isKeyRepeat && key == enumKeyCodes::KEY_One) {
+			openSettingsPopup(Mod::get(), false);
 			return true; // swallow the key press
 		}
-		return CCKeyboardDispatcher::dispatchKeyboardMSG(key, down, isKeyRepeat);
+		return CCKeyboardDispatcher::dispatchKeyboardMSG(key, isKeyDown, isKeyRepeat, timestamp);
 	}
 };
 
@@ -101,70 +98,4 @@ class $modify(SpeedPlayLayer, PlayLayer) {
 	void update(float dt) {
 		PlayLayer::update(dt);
 		if (getBool("speed-enabled") &&
-			Mod::get()->getSettingValue<double>("speed") != 1.0) {
-			m_fields->cheated = true;
-		}
-	}
-
-	void resetLevel() {
-		PlayLayer::resetLevel();
-		m_fields->cheated = false; // fresh attempt, fresh flag
-	}
-
-	void onQuit() {
-		CCDirector::get()->getScheduler()->setTimeScale(1.f); // never leak speed into menus
-		PlayLayer::onQuit();
-	}
-
-	// ---------- noclip ----------
-	void destroyPlayer(PlayerObject* player, GameObject* obj) {
-		if (obj == m_anticheatSpike) {
-			PlayLayer::destroyPlayer(player, obj);
-			return;
-		}
-		if (getBool("noclip")) {
-			m_fields->cheated = true;
-			return;
-		}
-		PlayLayer::destroyPlayer(player, obj);
-	}
-
-	// ---------- safe mode ----------
-	void levelComplete() {
-		bool cheating = m_fields->cheated || getBool("noclip") ||
-			(getBool("speed-enabled") && Mod::get()->getSettingValue<double>("speed") != 1.0);
-
-		if (getBool("safe-mode") && cheating) {
-			// Test mode: the completion is not saved or submitted.
-			bool old = m_isTestMode;
-			m_isTestMode = true;
-			PlayLayer::levelComplete();
-			m_isTestMode = old;
-
-			Notification::create("Safe mode: completion not saved", NotificationIcon::Warning)->show();
-			return;
-		}
-		PlayLayer::levelComplete();
-	}
-};
-
-// ---------- unlock all icons / colors ----------
-
-class $modify(GameManager) {
-	bool isIconUnlocked(int id, IconType type) {
-		if (getBool("unlock-all")) return true;
-		return GameManager::isIconUnlocked(id, type);
-	}
-
-	bool isColorUnlocked(int id, UnlockType type) {
-		if (getBool("unlock-all")) return true;
-		return GameManager::isColorUnlocked(id, type);
-	}
-};
-
-class $modify(GameStatsManager) {
-	bool isItemUnlocked(UnlockType type, int id) {
-		if (getBool("unlock-all")) return true;
-		return GameStatsManager::isItemUnlocked(type, id);
-	}
-};
+			Mod::get()->getSettingValue
