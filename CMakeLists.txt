@@ -6,6 +6,8 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(ModMenu VERSION 1.0.0)
 
+add_compile_definitions(FMT_USE_CONSTEVAL=0)
+
 add_library(${PROJECT_NAME} SHARED src/main.cpp)
 
 if (NOT DEFINED ENV{GEODE_SDK})
