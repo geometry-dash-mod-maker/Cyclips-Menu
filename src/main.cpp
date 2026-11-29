@@ -73,4 +73,68 @@ class $modify(ModMenuPause, PauseLayer) {
 		this->addChild(menu);
 	}
 
-	void onModMenu(CCObject*)
+	void onModMenu(CCObject*) {
+		openSettingsPopup(Mod::get(), false);
+	}
+};
+
+// ---------- hotkey: press 1 ----------
+
+class $modify(CCKeyboardDispatcher) {
+	bool dispatchKeyboardMSG(enumKeyCodes key, bool isKeyDown, bool isKeyRepeat, double timestamp) {
+		if (isKeyDown && !isKeyRepeat && key == enumKeyCodes::KEY_One) {
+			openSettingsPopup(Mod::get(), false);
+			return true;
+		}
+		return CCKeyboardDispatcher::dispatchKeyboardMSG(key, isKeyDown, isKeyRepeat, timestamp);
+	}
+};
+
+// ---------- speedhack, noclip, safe mode ----------
+
+class $modify(SpeedPlayLayer, PlayLayer) {
+	struct Fields {
+		bool cheated = false;
+	};
+
+	bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+		if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+		applySpeed();
+		applyFps();
+		return true;
+	}
+
+	void update(float dt) {
+		PlayLayer::update(dt);
+		if (getSpeed() != 1.0) {
+			m_fields->cheated = true;
+		}
+	}
+
+	void resetLevel() {
+		PlayLayer::resetLevel();
+		m_fields->cheated = false;
+	}
+
+	void onQuit() {
+		CCDirector::get()->getScheduler()->setTimeScale(1.f);
+		PlayLayer::onQuit();
+	}
+
+	void destroyPlayer(PlayerObject* player, GameObject* obj) {
+		if (obj == m_anticheatSpike) {
+			PlayLayer::destroyPlayer(player, obj);
+			return;
+		}
+		if (getBool("noclip")) {
+			m_fields->cheated = true;
+			return;
+		}
+		PlayLayer::destroyPlayer(player, obj);
+	}
+
+	void levelComplete() {
+		bool cheating = m_fields->cheated || isCheating();
+
+		if (getBool("safe-mode") && cheating) {
+			bool old =
