@@ -15,22 +15,31 @@ static bool getBool(char const* key) {
 	return Mod::get()->getSettingValue<bool>(key);
 }
 
+static double getSpeed() {
+	if (!getBool("speed-enabled")) return 1.0;
+	return Mod::get()->getSettingValue<double>("speed");
+}
+
+static int getFps() {
+	int64_t v = Mod::get()->getSettingValue<int64_t>("fps");
+	if (v < 30) v = 30;
+	return static_cast<int>(v);
+}
+
+static bool isCheating() {
+	return getBool("noclip") || getSpeed() != 1.0;
+}
+
 static void applySpeed() {
-	float scale = 1.f;
-	if (getBool("speed-enabled")) {
-		scale = static_cast<float>(Mod::get()->getSettingValue<double>("speed"));
-	}
-	CCDirector::get()->getScheduler()->setTimeScale(scale);
+	CCDirector::get()->getScheduler()->setTimeScale(static_cast<float>(getSpeed()));
 }
 
 static void applyFps() {
 	if (!getBool("fps-enabled")) return;
-	int fps = static_cast<int>(Mod::get()->getSettingValue<int64_t>("fps"));
-	if (fps < 30) fps = 30;
-
+	int fps = getFps();
 	auto gm = GameManager::get();
 	gm->m_customFPSTarget = static_cast<float>(fps);
-	gm->setGameVariable("0116", true); // "Use custom FPS target"
+	gm->setGameVariable("0116", true);
 	CCApplication::get()->setAnimationInterval(1.0 / fps);
 }
 
@@ -41,7 +50,7 @@ $on_mod(Loaded) {
 	listenForSettingChanges<int64_t>("fps", [](int64_t) { applyFps(); });
 }
 
-// ---------- in-game menu buttons ----------
+// ---------- menu button ----------
 
 class $modify(MenuLayer) {
 	bool init() {
@@ -64,38 +73,4 @@ class $modify(ModMenuPause, PauseLayer) {
 		this->addChild(menu);
 	}
 
-	void onModMenu(CCObject*) {
-		openSettingsPopup(Mod::get(), false);
-	}
-};
-
-// ---------- hotkey: press 1 to open the menu ----------
-
-class $modify(CCKeyboardDispatcher) {
-	bool dispatchKeyboardMSG(enumKeyCodes key, bool isKeyDown, bool isKeyRepeat, double timestamp) {
-		if (isKeyDown && !isKeyRepeat && key == enumKeyCodes::KEY_One) {
-			openSettingsPopup(Mod::get(), false);
-			return true; // swallow the key press
-		}
-		return CCKeyboardDispatcher::dispatchKeyboardMSG(key, isKeyDown, isKeyRepeat, timestamp);
-	}
-};
-
-// ---------- speedhack ----------
-
-class $modify(SpeedPlayLayer, PlayLayer) {
-	struct Fields {
-		bool cheated = false;
-	};
-
-	bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-		if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
-		applySpeed();
-		applyFps();
-		return true;
-	}
-
-	void update(float dt) {
-		PlayLayer::update(dt);
-		if (getBool("speed-enabled") &&
-			Mod::get()->getSettingValue
+	void onModMenu(CCObject*)
